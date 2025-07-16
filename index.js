@@ -37,6 +37,26 @@ async function run() {
       res.send(result);
     });
 
+
+    // PATCH status
+app.patch('/services/:id', async (req, res) => {
+  const id = req.params.id;
+  const status = req.body.status;
+  const result = await serviceCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { status } }
+  );
+  res.send(result);
+});
+
+// POST request
+app.post('/requests', async (req, res) => {
+  const request = req.body;
+  const result = await requestCollection.insertOne(request);
+  res.send(result);
+});
+
+
     await client.db("admin").command({ ping: 1 });
     console.log("Successfully connected to MongoDB!");
   } finally {
