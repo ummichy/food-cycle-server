@@ -57,6 +57,25 @@ app.post('/requests', async (req, res) => {
 });
 
 
+// DELETE endpoint
+app.delete('/services/:id', async (req, res) => {
+  const id = req.params.id;
+  const result = await serviceCollection.deleteOne({ _id: new ObjectId(id) });
+  res.send(result);
+});
+
+// PUT endpoint
+app.put('/services/:id', async (req, res) => {
+  const id = req.params.id;
+  const updatedData = req.body;
+  const result = await serviceCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: updatedData }
+  );
+  res.send(result);
+});
+
+
     await client.db("admin").command({ ping: 1 });
     console.log("Successfully connected to MongoDB!");
   } finally {
