@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const app = express();
+const jwt = require('jsonwebtoken');
 const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
@@ -31,6 +32,13 @@ async function run() {
       res.send(result);
     });
 
+   app.post('/jwt', async (req, res) => {
+        const {email} = req.body ;
+        const user = {email}
+        const token = jwt.sign(user,'secret',{expiresIn:"1h"});
+        res.send({token})
+      });
+
     // POST new service
     app.post('/services', async (req, res) => {
       const newService = req.body;
@@ -38,7 +46,7 @@ async function run() {
       res.send(result);
     });
 
-    // PATCH service status
+    // PATCH status
     app.patch('/services/:id', async (req, res) => {
       const id = req.params.id;
       const status = req.body.status;
@@ -80,37 +88,50 @@ async function run() {
       res.send(result);
     });
 
-    // ✅ DELETE a specific request by ID (for Cancel Request)
+    // DELETE a request and set related food status to 'available'
     app.delete('/requests/:id', async (req, res) => {
       const id = req.params.id;
+
+      
+
       try {
-        const result = await requestCollection.deleteOne({ _id: new ObjectId(id) });
-        if (result.deletedCount === 1) {
-          res.send({ success: true, message: 'Request deleted successfully.' });
-        } else {
-          res.status(404).send({ success: false, message: 'Request not found.' });
+        const request = await requestCollection.findOne({ _id: new ObjectId(id) });
+        if (!request) {
+          return res.status(404).send({ message: 'Request not found' });
         }
+
+        // Update related food's status back to 'available'
+        await serviceCollection.updateOne(
+          { _id: new ObjectId(request.foodId) },
+          { $set: { status: 'available' } }
+        );
+
+        // Delete the request
+        const deleteResult = await requestCollection.deleteOne({ _id: new ObjectId(id) });
+
+        res.send({ success: true, deletedCount: deleteResult.deletedCount });
       } catch (error) {
-        console.error('Failed to delete request:', error);
-        res.status(500).send({ success: false, error: 'Internal server error' });
+        console.error(error);
+        res.status(500).send({ success: false, message: 'Failed to cancel request', error });
       }
     });
 
     // Ping to confirm DB connection
     await client.db("admin").command({ ping: 1 });
-    console.log("✅ Successfully connected to MongoDB!");
+    console.log("Successfully connected to MongoDB!");
   } finally {
-    // DB connection remains open
+    // keep connection open
   }
 }
+
 run().catch(console.dir);
 
 // Default route
 app.get('/', (req, res) => {
-  res.send('🎉 ServiceTrack server is running!');
+  res.send('ServiceTrack server is running!');
 });
 
 // Start server
 app.listen(port, () => {
-  console.log(`🚀 Server is running on port ${port}`);
+  console.log(`Server is running on port ${port}`);
 });
