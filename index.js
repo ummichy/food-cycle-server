@@ -37,7 +37,7 @@ async function run() {
 }
 run();
 
-// --- Routes ---
+
 
 // GET all services or filter by donor email
 app.get('/services', async (req, res) => {
@@ -120,7 +120,7 @@ app.post('/requests', async (req, res) => {
   }
 });
 
-// GET food requests (by user email from query param)
+// GET food requests 
 app.get('/requests', async (req, res) => {
   try {
     const userEmail = req.query.email;
@@ -159,6 +159,11 @@ app.delete('/requests/:id', async (req, res) => {
     res.status(500).json({ success: false, message: 'Failed to cancel request' });
   }
 });
+
+
+
+
+
 
 // Default route
 app.get('/', (req, res) => {
