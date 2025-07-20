@@ -2,6 +2,10 @@ const express = require('express');
 const cors = require('cors');
 const app = express();
 const port = process.env.PORT || 3000;
+const admin = require("firebase-admin");
+
+const serviceAccount = require("./firebase-admin-service-key.json");
+
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
 
@@ -23,10 +27,55 @@ const client = new MongoClient(uri, {
 let serviceCollection;
 let requestCollection;
 
+
+
+
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
+
+
+
+
+// token
+
+const verifyFireBaseToken = async (req, res, next) => {
+  const authHeader = req.headers?.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).send({ message: 'unauthorized access' })
+  }
+
+  const token = authHeader.split(' ')[1];
+try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    console.log('decoded token', decoded);
+    req.decoded = decoded;
+    next();
+
+  }
+  catch (error) {
+    return res.status(401).send({ message: 'unauthorized access' })
+  }
+  
+}
+
+
+
+
+
+
+
+
+
+
 // Connect to MongoDB
 async function run() {
   try {
-    await client.connect();
+    // await client.connect();
     console.log("Successfully connected to MongoDB!");
     const db = client.db("serviceDB");
     serviceCollection = db.collection("services");
@@ -37,7 +86,7 @@ async function run() {
 }
 run();
 
-
+// --- Routes ---
 
 // GET all services or filter by donor email
 app.get('/services', async (req, res) => {
@@ -120,8 +169,13 @@ app.post('/requests', async (req, res) => {
   }
 });
 
-// GET food requests 
-app.get('/requests', async (req, res) => {
+// GET food requests (by user email from query param)
+app.get('/requests', verifyFireBaseToken, async (req, res) => {
+  const userEmail = req.query.email;
+  if (userEmail !== req.decoded.email) {
+        return res.status(403).message({ message: 'forbidden access' })
+      }
+
   try {
     const userEmail = req.query.email;
     if (!userEmail) {
@@ -159,11 +213,6 @@ app.delete('/requests/:id', async (req, res) => {
     res.status(500).json({ success: false, message: 'Failed to cancel request' });
   }
 });
-
-
-
-
-
 
 // Default route
 app.get('/', (req, res) => {
